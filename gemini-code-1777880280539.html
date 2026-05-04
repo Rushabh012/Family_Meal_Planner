@@ -1,0 +1,93 @@
+<script>
+    var API_URL = 'https://script.google.com/macros/s/AKfycbz0Oq_hriQoH6446QQ9obSuNL3BWPqBC7r4bbAQBFxFzkolbcUbGE-UfnW3NLhm24TB/exec';
+
+    // NEW: Persistent Storage Keys
+    const STORAGE_KEYS = {
+        LISTS: 'family_menu_lists',
+        MENUS: 'family_menu_data'
+    };
+
+    var currentMonth = new Date().getMonth();
+    var currentYear = new Date().getFullYear();
+    var selectedDate = null;
+    var currentRice = '';
+    
+    // Initialize from LocalStorage or empty object
+    var cachedLists = JSON.parse(localStorage.getItem(STORAGE_KEYS.LISTS)) || {};
+    var cachedMenus = JSON.parse(localStorage.getItem(STORAGE_KEYS.MENUS)) || {};
+
+    // ... (Keep monthNames, dayNames, listLabels, and showError as they were)
+
+    // IMPROVED: Single Batch Post for the whole day
+    function apiPost(data) {
+        return fetch(API_URL, {
+            method: 'POST',
+            mode: 'cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        }).then(function(r) { return r.json(); })
+        .catch(function(e) {
+            showError('Sync Error: ' + e.message);
+            throw e;
+        });
+    }
+
+    // IMPROVED: Save data locally first, then sync
+    function saveToLocalStorage() {
+        localStorage.setItem(STORAGE_KEYS.LISTS, JSON.stringify(cachedLists));
+        localStorage.setItem(STORAGE_KEYS.MENUS, JSON.stringify(cachedMenus));
+    }
+
+    function saveCurrentDay() {
+        if (!selectedDate) return;
+        var dateStr = selectedDate.toISOString().split('T')[0];
+
+        var fullDayData = {
+            breakfast: {
+                food: document.getElementById('bf-food').value,
+                people: document.getElementById('bf-people').value,
+                remarks: document.getElementById('bf-remarks').value
+            },
+            lunch: {
+                sabzi: document.getElementById('ln-sabzi').value,
+                teethi: document.getElementById('ln-teethi').value,
+                daal: document.getElementById('ln-daal').value,
+                rice: currentRice,
+                roti: document.getElementById('ln-roti').value,
+                rotp: document.getElementById('ln-rotp').value,
+                people: document.getElementById('ln-people').value,
+                remarks: document.getElementById('ln-remarks').value
+            },
+            dinner: {
+                normal: document.getElementById('dn-normal').value,
+                teethi: document.getElementById('dn-teethi').value,
+                people: document.getElementById('dn-people').value,
+                remarks: document.getElementById('dn-remarks').value
+            }
+        };
+
+        cachedMenus[dateStr] = fullDayData;
+        saveToLocalStorage(); 
+        updateTodaySummary();
+
+        // Optimized: Send the whole day as one "action" to your Google Script
+        apiPost({
+            action: 'saveFullDay', 
+            date: dateStr,
+            data: fullDayData
+        }).then(showSaveIndicator);
+    }
+
+    // IMPROVED: Added confirmation for deletion
+    function deleteItem(key, index) {
+        var items = getList(key);
+        if (confirm('Remove "' + items[index] + '" from the list?')) {
+            items.splice(index, 1);
+            saveList(key, items);
+            saveToLocalStorage();
+            showSaveIndicator();
+        }
+    }
+
+    // ... (Keep existing navigation and rendering functions)
+</script>
